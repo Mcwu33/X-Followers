@@ -22,7 +22,6 @@
     }
   </script>
   <style>
-    /* 隐藏横向滚动条但保留滑动功能 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -165,30 +164,27 @@
   <script>
     // ==================== 配置区（部署真实环境时修改这里） ====================
     const CONFIG = {
-      // 填入你在 X Developer Portal 获取的 OAuth 2.0 Client ID
       CLIENT_ID: 'YOUR_X_OAUTH2_CLIENT_ID',
-      // 填入你的 GitHub Pages 完整地址（必须与 X 后台 Callback URL 完全一致）
       REDIRECT_URI: window.location.origin + window.location.pathname,
-      // 填入你部署好的 Cloudflare Worker 或 Vercel 中转接口地址
       WORKER_API_URL: 'https://your-worker-name.your-subdomain.workers.dev',
       SCOPES: 'tweet.read users.read follows.read'
     };
 
-    // ==================== 模拟演示数据 (Demo Data) ====================
+    // ==================== 模拟演示数据 (已替换为真实可跳转账号) ====================
     const DEMO_DATA = {
       me: {
         id: 'u_me_001',
         name: 'MCW33',
-        username: 'mcwu33_dev',
+        username: 'marcuscw97',
         profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=MCW33&backgroundColor=1d9bf0'
       },
       following: [
         { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
-        { id: '102', name: 'Sarah Lin', username: 'sarahlin_design', bio: 'Product Designer. Minimalism, typography & coffee.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Sarah' },
-        { id: '103', name: 'Tech Insider Daily', username: 'techinsider_hq', bio: 'Breaking news across startups, chips & frontier models.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Tech' },
+        { id: '102', name: 'MCW33 (本人主页测试)', username: 'marcuscw97', bio: '《白水录》随笔 · FM 33 · 点击右侧按钮测试直达真实 X 主页。', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=MCW33' },
+        { id: '103', name: 'Elon Musk', username: 'elonmusk', bio: 'X / SpaceX / Tesla / xAI — 测试跳转真实大V主页。', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elon' },
         { id: '104', name: 'Kenji Sato', username: 'kenji_builds', bio: 'Full-stack maker shipping micro SaaS from Tokyo.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Kenji' },
         { id: '105', name: 'Elena Rostova', username: 'elena_writes', bio: 'Essays on philosophy, music playlists & slow living.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elena' },
-        { id: '106', name: 'Crypto Whale Alerts', username: 'whale_tracker_x', bio: 'Automated on-chain notifications 24/7.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Whale' }
+        { id: '106', name: '@levelsio', username: 'levelsio', bio: 'Indie maker shipping AI apps & living in public.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Levels' }
       ],
       followers: [
         { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
@@ -201,14 +197,13 @@
     // ==================== 应用状态 ====================
     let state = {
       isDemo: false,
-      activeTab: 'not_following_back', // 默认直接展示最有用的第三个 Tab，也可改为 'following'
+      activeTab: 'not_following_back',
       searchQuery: '',
       me: null,
       following: [],
       followers: [],
       notFollowingBack: [],
-      // 本地状态标记：{ [userId]: 'reviewed' | 'keep' }
-      marks: JSON.parse(localStorage.getItem('x_audit_marks') || '{}')
+      marks: JSON.parse(localStorage.getItem('x_audit_marks_v2') || '{}')
     };
 
     // ==================== DOM 元素引用 ====================
@@ -348,23 +343,19 @@
       state.following = following || [];
       state.followers = followers || [];
 
-      // 计算“我关注了谁，但对方没有关注我”
       const followerIds = new Set(state.followers.map(u => u.id));
       state.notFollowingBack = state.following.filter(u => !followerIds.has(u.id));
 
-      // 更新顶部用户信息
       el.currentUserAvatar.src = me.profile_image_url || '';
       el.currentUserName.textContent = me.name;
       el.currentUserHandle.textContent = `@${me.username}`;
       el.demoBadge.classList.toggle('hidden', !isDemo);
 
-      // 更新统计数字
       el.statFollowing.textContent = state.following.length;
       el.statFollowers.textContent = state.followers.length;
       el.statNotBack.textContent = state.notFollowingBack.length;
       el.tabBadgeNotBack.textContent = `(${state.notFollowingBack.length})`;
 
-      // 切换视图
       el.loginView.classList.add('hidden');
       el.dashboardView.classList.remove('hidden');
       el.errorBanner.classList.add('hidden');
@@ -391,13 +382,13 @@
     function toggleUserMark(userId) {
       const current = state.marks[userId];
       if (!current) {
-        state.marks[userId] = 'reviewed'; // 已查看/已处理
+        state.marks[userId] = 'reviewed';
       } else if (current === 'reviewed') {
-        state.marks[userId] = 'keep'; // 刻意保留
+        state.marks[userId] = 'keep';
       } else {
         delete state.marks[userId];
       }
-      localStorage.setItem('x_audit_marks', JSON.stringify(state.marks));
+      localStorage.setItem('x_audit_marks_v2', JSON.stringify(state.marks));
       renderUserList();
     }
 
@@ -428,9 +419,8 @@
       filtered.forEach(user => {
         const mark = state.marks[user.id];
         const card = document.createElement('div');
-        card.className = 'p-3.5 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-start justify-between gap-3 transition';
+        card.className = 'p-3.5 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-between gap-2.5 transition';
 
-        // 状态标签 HTML（仅在未回关 Tab 展示）
         let markBadgeHtml = '';
         if (isNotBackTab) {
           if (mark === 'reviewed') {
@@ -442,29 +432,28 @@
           }
         }
 
-        // 右侧操作按钮：第三个选项专属 "Go to User Profile"
         const actionBtnHtml = isNotBackTab
           ? `<a href="https://x.com/${encodeURIComponent(user.username)}"
                target="_blank"
                rel="noopener noreferrer"
                onclick="markAsVisited('${user.id}')"
-               class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full bg-xblue hover:bg-xbluehover text-white text-xs font-bold shadow-sm active:scale-95 transition">
+               class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-2 rounded-full bg-xblue hover:bg-xbluehover text-white text-[11px] font-bold shadow-sm active:scale-95 transition">
               <span>Go to User Profile</span>
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
               </svg>
             </a>`
           : `<a href="https://x.com/${encodeURIComponent(user.username)}"
                target="_blank"
                rel="noopener noreferrer"
-               class="shrink-0 px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition">
+               class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition">
               查看主页
             </a>`;
 
         card.innerHTML = `
-          <div class="flex items-start gap-3 min-w-0">
+          <div class="flex items-start gap-2.5 min-w-0 flex-1">
             <img src="${user.profile_image_url}" alt="${user.name}" class="w-10 h-10 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800 shrink-0 mt-0.5" />
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-sm truncate">${escapeHtml(user.name)}</span>
                 ${markBadgeHtml}
@@ -473,7 +462,7 @@
               ${user.bio ? `<p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">${escapeHtml(user.bio)}</p>` : ''}
             </div>
           </div>
-          <div class="self-center">
+          <div class="shrink-0">
             ${actionBtnHtml}
           </div>
         `;
@@ -482,12 +471,10 @@
       });
     }
 
-    // 点击跳转主页时自动标记为“已查看”（如果尚未标记）
     function markAsVisited(userId) {
       if (!state.marks[userId]) {
         state.marks[userId] = 'reviewed';
-        localStorage.setItem('x_audit_marks', JSON.stringify(state.marks));
-        // 延迟微刷新 UI，不阻断浏览器跳出链接
+        localStorage.setItem('x_audit_marks_v2', JSON.stringify(state.marks));
         setTimeout(() => renderUserList(), 300);
       }
     }
@@ -536,7 +523,6 @@
       renderUserList();
     });
 
-    // 页面加载时检查是否为 OAuth 回调
     window.addEventListener('DOMContentLoaded', handleOAuthCallback);
   </script>
 </body>
