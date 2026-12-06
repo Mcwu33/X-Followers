@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>X Follow Audit — 关注关系分析器</title>
+  <title>X Follow Audit — 本地关注关系分析器</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -21,10 +21,6 @@
       }
     }
   </script>
-  <style>
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
 </head>
 <body class="bg-white text-zinc-900 dark:bg-black dark:text-zinc-100 min-h-screen antialiased selection:bg-xblue selection:text-white">
 
@@ -38,7 +34,7 @@
         <span class="font-bold text-base tracking-tight">Follow Audit</span>
       </div>
 
-      <!-- Demo Preview 演示模式开关 -->
+      <!-- Demo 演示模式开关 -->
       <label class="inline-flex items-center cursor-pointer select-none gap-2 bg-zinc-100 dark:bg-xcard px-3 py-1.5 rounded-full border border-zinc-200 dark:border-xborder">
         <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Demo 演示</span>
         <input type="checkbox" id="demoToggle" class="sr-only peer" />
@@ -49,57 +45,93 @@
 
   <main class="max-w-lg mx-auto px-4 pb-20">
 
-    <!-- ==================== 1. 登录与授权视图 (Login View) ==================== -->
-    <section id="loginView" class="py-12 flex flex-col items-center text-center">
-      <div class="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-center mb-6 shadow-sm">
-        <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
+    <!-- ==================== 1. 导入数据 / 登录入口视图 ==================== -->
+    <section id="loginView" class="py-8 flex flex-col items-center">
+      <div class="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-center mb-4 shadow-sm">
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24">
           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
         </svg>
       </div>
 
-      <h1 class="text-2xl font-extrabold tracking-tight mb-3">理清你的 X 关注关系</h1>
-      <p class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-sm mb-8">
-        快速找出「你关注了对方，但对方未回关」的单向列表。仅申请只读权限，不自动执行批量操作，点击直达主页安全手动管理。
+      <h1 class="text-xl font-extrabold tracking-tight mb-2 text-center">导入 X 数据档案，零成本算未回关</h1>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed text-center max-w-sm mb-6">
+        所有数据均在你的手机/电脑浏览器本地解析，不经过任何服务器，0 API 费用，100% 账号安全。
       </p>
 
-      <!-- Sign in with X 按钮 -->
-      <button id="loginBtn" class="w-full max-w-xs py-3.5 px-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black font-bold text-sm flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.99] transition shadow-md">
-        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
-          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
-        </svg>
-        <span>Sign in with X</span>
-      </button>
+      <!-- 两个文件上传卡片 -->
+      <div class="w-full space-y-3 mb-5">
+        <!-- 文件 1: following.js -->
+        <label class="block p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border-2 border-dashed border-zinc-300 dark:border-xborder hover:border-xblue dark:hover:border-xblue cursor-pointer transition">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold flex items-center gap-2">
+                <span>1. 选择 <code class="text-xblue">following.js</code></span>
+                <span id="followingStatus" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">已加载</span>
+              </div>
+              <p id="followingFileName" class="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-1">
+                位于压缩包内的 data/following.js（我关注了谁）
+              </p>
+            </div>
+            <span class="shrink-0 px-3 py-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-xs font-semibold">选择文件</span>
+          </div>
+          <input type="file" id="followingInput" accept=".js,.json,.txt" class="hidden" />
+        </label>
 
-      <!-- 权限与安全说明 -->
-      <div class="mt-8 p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder text-left w-full max-w-sm">
-        <p class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">🔒 最小权限与安全保障</p>
-        <ul class="text-xs text-zinc-500 dark:text-zinc-400 space-y-1 list-disc list-inside">
-          <li>基于 OAuth 2.0 PKCE 授权协议</li>
-          <li>仅申请 <code class="text-xblue">users.read</code>、<code class="text-xblue">follows.read</code>、<code class="text-xblue">tweet.read</code></li>
-          <li>无写权限，不会触发平台批量取关风控</li>
-        </ul>
+        <!-- 文件 2: follower.js -->
+        <label class="block p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border-2 border-dashed border-zinc-300 dark:border-xborder hover:border-xblue dark:hover:border-xblue cursor-pointer transition">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold flex items-center gap-2">
+                <span>2. 选择 <code class="text-xblue">follower.js</code></span>
+                <span id="followerStatus" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">已加载</span>
+              </div>
+              <p id="followerFileName" class="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-1">
+                位于压缩包内的 data/follower.js（谁关注了我）
+              </p>
+            </div>
+            <span class="shrink-0 px-3 py-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-xs font-semibold">选择文件</span>
+          </div>
+          <input type="file" id="followerInput" accept=".js,.json,.txt" class="hidden" />
+        </label>
       </div>
 
-      <!-- 错误提示框 -->
-      <div id="errorBanner" class="hidden mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs max-w-sm w-full text-left"></div>
+      <!-- 开始对比按钮 -->
+      <button id="analyzeBtn" disabled class="w-full py-3.5 px-6 rounded-full bg-xblue text-white font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-xbluehover active:scale-[0.99] transition shadow-md">
+        请先选择以上两个文件
+      </button>
+
+      <!-- 错误提示 -->
+      <div id="errorBanner" class="hidden mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs w-full text-left"></div>
+
+      <!-- 获取教程折叠卡片 -->
+      <div class="mt-6 p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder text-left w-full">
+        <p class="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">📂 如何免费下载这两个文件？</p>
+        <ol class="text-xs text-zinc-500 dark:text-zinc-400 space-y-1.5 list-decimal list-inside leading-relaxed">
+          <li>打开 X → <strong class="text-zinc-700 dark:text-zinc-300">Settings and privacy</strong> → <strong class="text-zinc-700 dark:text-zinc-300">Your account</strong></li>
+          <li>点击 <strong class="text-zinc-700 dark:text-zinc-300">Download an archive of your data</strong> 申请导出（通常需等 24 小时左右，X 会发通知给你下载 ZIP 压缩包）</li>
+          <li>解压 ZIP 后打开 <code class="text-xblue">data</code> 文件夹，即可看到 <code class="text-xblue">following.js</code> 和 <code class="text-xblue">follower.js</code></li>
+        </ol>
+      </div>
     </section>
 
     <!-- ==================== 2. 主控台视图 (Dashboard View) ==================== -->
     <section id="dashboardView" class="hidden pt-4">
-      <!-- 顶部用户信息卡片 -->
-      <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3 min-w-0">
-          <img id="currentUserAvatar" src="" alt="Avatar" class="w-12 h-12 rounded-full object-cover border border-zinc-200 dark:border-xborder bg-zinc-200 dark:bg-zinc-800 shrink-0" />
+      <!-- 顶部状态条 -->
+      <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-full bg-xblue/15 text-xblue flex items-center justify-center font-extrabold text-sm shrink-0">
+            X
+          </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <h2 id="currentUserName" class="font-bold text-base truncate">User Name</h2>
+              <h2 id="modeTitle" class="font-bold text-sm truncate">真实档案本地解析</h2>
               <span id="demoBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-xblue/15 text-xblue">DEMO</span>
             </div>
-            <p id="currentUserHandle" class="text-xs text-zinc-500 dark:text-zinc-400 truncate">@username</p>
+            <p id="modeSubtitle" class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">100% 本地离线运算</p>
           </div>
         </div>
-        <button id="logoutBtn" class="text-xs font-medium px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition shrink-0">
-          退出
+        <button id="resetBtn" class="text-xs font-medium px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition shrink-0">
+          重新导入
         </button>
       </div>
 
@@ -141,7 +173,7 @@
           <input
             type="text"
             id="searchInput"
-            placeholder="搜索昵称或 @username..."
+            placeholder="搜索账号 ID 或链接..."
             class="w-full pl-9 pr-8 py-2.5 text-sm rounded-full bg-zinc-100 dark:bg-xcard border border-transparent focus:border-xblue focus:bg-white dark:focus:bg-black outline-none transition"
           />
           <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-xs">
@@ -155,69 +187,60 @@
 
       <!-- 空状态提示 -->
       <div id="emptyState" class="hidden py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        没有找到匹配的用户记录
+        没有找到匹配的账号记录
       </div>
     </section>
 
   </main>
 
   <script>
-    // ==================== 配置区（部署真实环境时修改这里） ====================
-    const CONFIG = {
-      CLIENT_ID: 'YOUR_X_OAUTH2_CLIENT_ID',
-      REDIRECT_URI: window.location.origin + window.location.pathname,
-      WORKER_API_URL: 'https://your-worker-name.your-subdomain.workers.dev',
-      SCOPES: 'tweet.read users.read follows.read'
-    };
-
-    // ==================== 模拟演示数据 (已替换为真实可跳转账号) ====================
+    // ==================== 模拟演示数据 ====================
     const DEMO_DATA = {
-      me: {
-        id: 'u_me_001',
-        name: 'MCW33',
-        username: 'marcuscw97',
-        profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=MCW33&backgroundColor=1d9bf0'
-      },
       following: [
-        { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
-        { id: '102', name: 'MCW33 (本人主页测试)', username: 'marcuscw97', bio: '《白水录》随笔 · FM 33 · 点击右侧按钮测试直达真实 X 主页。', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=MCW33' },
-        { id: '103', name: 'Elon Musk', username: 'elonmusk', bio: 'X / SpaceX / Tesla / xAI — 测试跳转真实大V主页。', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elon' },
-        { id: '104', name: 'Kenji Sato', username: 'kenji_builds', bio: 'Full-stack maker shipping micro SaaS from Tokyo.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Kenji' },
-        { id: '105', name: 'Elena Rostova', username: 'elena_writes', bio: 'Essays on philosophy, music playlists & slow living.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elena' },
-        { id: '106', name: '@levelsio', username: 'levelsio', bio: 'Indie maker shipping AI apps & living in public.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Levels' }
+        { id: '101', label: 'Alex Chen', handle: 'alexchen_ai', userLink: 'https://x.com/alexchen_ai', note: '演示样本：互相关注' },
+        { id: '102', label: 'MCW33 (本人主页测试)', handle: 'marcuscw97', userLink: 'https://x.com/marcuscw97', note: '点击右侧按钮测试直达真实主页' },
+        { id: '103', label: 'Elon Musk', handle: 'elonmusk', userLink: 'https://x.com/elonmusk', note: '演示样本：单向关注大V' },
+        { id: '104', label: 'Kenji Sato', handle: 'kenji_builds', userLink: 'https://x.com/kenji_builds', note: '演示样本：互相关注' },
+        { id: '105', label: '@levelsio', handle: 'levelsio', userLink: 'https://x.com/levelsio', note: '演示样本：单向关注开发者' }
       ],
       followers: [
-        { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
-        { id: '104', name: 'Kenji Sato', username: 'kenji_builds', bio: 'Full-stack maker shipping micro SaaS from Tokyo.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Kenji' },
-        { id: '105', name: 'Elena Rostova', username: 'elena_writes', bio: 'Essays on philosophy, music playlists & slow living.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elena' },
-        { id: '201', name: 'Marcus Tan', username: 'marcus_coffee', bio: 'Specialty coffee roaster & weekend runner.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Marcus' }
+        { id: '101', label: 'Alex Chen', handle: 'alexchen_ai', userLink: 'https://x.com/alexchen_ai', note: '' },
+        { id: '104', label: 'Kenji Sato', handle: 'kenji_builds', userLink: 'https://x.com/kenji_builds', note: '' },
+        { id: '201', label: 'Marcus Tan', handle: 'marcus_coffee', userLink: 'https://x.com/marcus_coffee', note: '' }
       ]
     };
 
     // ==================== 应用状态 ====================
+    let parsedFollowing = null;
+    let parsedFollowers = null;
+
     let state = {
       isDemo: false,
       activeTab: 'not_following_back',
       searchQuery: '',
-      me: null,
       following: [],
       followers: [],
       notFollowingBack: [],
-      marks: JSON.parse(localStorage.getItem('x_audit_marks_v2') || '{}')
+      marks: JSON.parse(localStorage.getItem('x_audit_local_marks') || '{}')
     };
 
-    // ==================== DOM 元素引用 ====================
+    // ==================== DOM 引用 ====================
     const el = {
       demoToggle: document.getElementById('demoToggle'),
       loginView: document.getElementById('loginView'),
       dashboardView: document.getElementById('dashboardView'),
-      loginBtn: document.getElementById('loginBtn'),
-      logoutBtn: document.getElementById('logoutBtn'),
+      followingInput: document.getElementById('followingInput'),
+      followerInput: document.getElementById('followerInput'),
+      followingStatus: document.getElementById('followingStatus'),
+      followerStatus: document.getElementById('followerStatus'),
+      followingFileName: document.getElementById('followingFileName'),
+      followerFileName: document.getElementById('followerFileName'),
+      analyzeBtn: document.getElementById('analyzeBtn'),
       errorBanner: document.getElementById('errorBanner'),
-      currentUserAvatar: document.getElementById('currentUserAvatar'),
-      currentUserName: document.getElementById('currentUserName'),
-      currentUserHandle: document.getElementById('currentUserHandle'),
+      modeTitle: document.getElementById('modeTitle'),
+      modeSubtitle: document.getElementById('modeSubtitle'),
       demoBadge: document.getElementById('demoBadge'),
+      resetBtn: document.getElementById('resetBtn'),
       statFollowing: document.getElementById('statFollowing'),
       statFollowers: document.getElementById('statFollowers'),
       statNotBack: document.getElementById('statNotBack'),
@@ -229,127 +252,122 @@
       emptyState: document.getElementById('emptyState')
     };
 
-    // ==================== PKCE 加密辅助函数 ====================
-    function generateRandomString(length = 64) {
-      const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-      const values = new Uint8Array(length);
-      crypto.getRandomValues(values);
-      return Array.from(values, x => charset[x % charset.length]).join('');
-    }
-
-    async function generateCodeChallenge(verifier) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(verifier);
-      const digest = await crypto.subtle.digest('SHA-256', data);
-      return btoa(String.fromCharCode(...new Uint8Array(digest)))
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-    }
-
-    // ==================== OAuth 2.0 PKCE 授权启动 ====================
-    async function startXOAuth() {
-      if (CONFIG.CLIENT_ID === 'YOUR_X_OAUTH2_CLIENT_ID') {
-        showError('尚未配置 CLIENT_ID。你可以直接打开右上角的「Demo 演示」开关完整体验所有功能，或按说明填入 X API Key。');
-        return;
+    // ==================== 解析 X 官方导出的 following.js / follower.js ====================
+    // X 导出文件格式通常为：window.YTD.following.part0 = [ { "following": { "accountId": "...", "userLink": "https://twitter.com/intent/user?user_id=..." } } ]
+    function parseXArchiveFile(rawText, expectedKey) {
+      const firstBracket = rawText.indexOf('[');
+      const lastBracket = rawText.lastIndexOf(']');
+      if (firstBracket === -1 || lastBracket === -1) {
+        throw new Error('文件格式不正确，未找到 JSON 数组结构。请确认上传的是 X 导出的 .js 文件。');
       }
 
-      const stateParam = generateRandomString(24);
-      const codeVerifier = generateRandomString(64);
-      const codeChallenge = await generateCodeChallenge(codeVerifier);
+      const jsonStr = rawText.slice(firstBracket, lastBracket + 1);
+      const arr = JSON.parse(jsonStr);
 
-      sessionStorage.setItem('x_oauth_state', stateParam);
-      sessionStorage.setItem('x_code_verifier', codeVerifier);
+      if (!Array.isArray(arr)) {
+        throw new Error('解析失败：文件内容不是有效的列表。');
+      }
 
-      const authUrl = new URL('https://twitter.com/i/oauth2/authorize');
-      authUrl.searchParams.set('response_type', 'code');
-      authUrl.searchParams.set('client_id', CONFIG.CLIENT_ID);
-      authUrl.searchParams.set('redirect_uri', CONFIG.REDIRECT_URI);
-      authUrl.searchParams.set('scope', CONFIG.SCOPES);
-      authUrl.searchParams.set('state', stateParam);
-      authUrl.searchParams.set('code_challenge', codeChallenge);
-      authUrl.searchParams.set('code_challenge_method', 'S256');
+      return arr.map(item => {
+        const obj = item[expectedKey] || item.following || item.follower || item;
+        const id = String(obj.accountId || obj.id || '');
+        // X 官方导出文件里为了隐私通常只给 accountId 和 intent 跳转链接，能直接拉起对方真实主页！
+        const rawLink = obj.userLink || (id ? `https://x.com/intent/user?user_id=${id}` : '');
+        // 把旧 twitter.com 统一转为 x.com 方便手机直接唤醒 X App
+        const userLink = rawLink.replace('https://twitter.com/', 'https://x.com/');
+        const handle = obj.username || obj.screenName || `ID: ${id}`;
+        const label = obj.name || (obj.username ? `@${obj.username}` : `X 用户 #${id}`);
 
-      window.location.href = authUrl.toString();
+        return {
+          id,
+          label,
+          handle,
+          userLink,
+          note: `Account ID: ${id}`
+        };
+      }).filter(u => u.id);
     }
 
-    // ==================== 处理 X 回调与拉取数据 ====================
-    async function handleOAuthCallback() {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
-      const returnedState = params.get('state');
-      const error = params.get('error');
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('读取文件失败'));
+        reader.readAsText(file);
+      });
+    }
 
-      if (error) {
-        showError(`X 授权已取消或失败: ${error}`);
-        cleanUrlParams();
-        return;
+    function updateAnalyzeButton() {
+      if (parsedFollowing && parsedFollowers) {
+        el.analyzeBtn.disabled = false;
+        el.analyzeBtn.textContent = `开始对比（关注 ${parsedFollowing.length} 人 / 粉丝 ${parsedFollowers.length} 人）`;
+      } else {
+        el.analyzeBtn.disabled = true;
+        el.analyzeBtn.textContent = '请先选择以上两个文件';
       }
+    }
 
-      if (!code) return;
-
-      const savedState = sessionStorage.getItem('x_oauth_state');
-      const codeVerifier = sessionStorage.getItem('x_code_verifier');
-
-      if (returnedState !== savedState || !codeVerifier) {
-        showError('安全校验失败 (State 不匹配)，请重新点击登录。');
-        cleanUrlParams();
-        return;
-      }
-
+    el.followingInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
       try {
-        el.loginBtn.disabled = true;
-        el.loginBtn.innerHTML = '<span>正在同步 X 关注数据...</span>';
-
-        const response = await fetch(`${CONFIG.WORKER_API_URL}/api/x-audit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code,
-            code_verifier: codeVerifier,
-            redirect_uri: CONFIG.REDIRECT_URI
-          })
-        });
-
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || '无法读取关注列表（请检查 X API 套餐是否包含 follows.read 权限）');
-        }
-
-        cleanUrlParams();
-        loadDashboardData(data.me, data.following, data.followers, false);
+        el.errorBanner.classList.add('hidden');
+        const text = await readFileAsText(file);
+        parsedFollowing = parseXArchiveFile(text, 'following');
+        el.followingStatus.textContent = `已加载 ${parsedFollowing.length} 人`;
+        el.followingStatus.classList.remove('hidden');
+        el.followingFileName.textContent = file.name;
+        updateAnalyzeButton();
       } catch (err) {
-        showError(err.message);
-        cleanUrlParams();
-      } finally {
-        el.loginBtn.disabled = false;
-        el.loginBtn.innerHTML = '<span>Sign in with X</span>';
+        parsedFollowing = null;
+        el.followingStatus.classList.add('hidden');
+        showError(`following.js 解析出错：${err.message}`);
+        updateAnalyzeButton();
       }
-    }
+    });
 
-    function cleanUrlParams() {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
+    el.followerInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        el.errorBanner.classList.add('hidden');
+        const text = await readFileAsText(file);
+        parsedFollowers = parseXArchiveFile(text, 'follower');
+        el.followerStatus.textContent = `已加载 ${parsedFollowers.length} 人`;
+        el.followerStatus.classList.remove('hidden');
+        el.followerFileName.textContent = file.name;
+        updateAnalyzeButton();
+      } catch (err) {
+        parsedFollowers = null;
+        el.followerStatus.classList.add('hidden');
+        showError(`follower.js 解析出错：${err.message}`);
+        updateAnalyzeButton();
+      }
+    });
+
+    el.analyzeBtn.addEventListener('click', () => {
+      if (!parsedFollowing || !parsedFollowers) return;
+      el.demoToggle.checked = false;
+      loadDashboardData(parsedFollowing, parsedFollowers, false);
+    });
 
     function showError(msg) {
       el.errorBanner.textContent = msg;
       el.errorBanner.classList.remove('hidden');
     }
 
-    // ==================== 核心数据计算与加载 ====================
-    function loadDashboardData(me, following, followers, isDemo) {
+    // ==================== 核心对比计算与渲染 ====================
+    function loadDashboardData(following, followers, isDemo) {
       state.isDemo = isDemo;
-      state.me = me;
       state.following = following || [];
       state.followers = followers || [];
 
       const followerIds = new Set(state.followers.map(u => u.id));
       state.notFollowingBack = state.following.filter(u => !followerIds.has(u.id));
 
-      el.currentUserAvatar.src = me.profile_image_url || '';
-      el.currentUserName.textContent = me.name;
-      el.currentUserHandle.textContent = `@${me.username}`;
       el.demoBadge.classList.toggle('hidden', !isDemo);
+      el.modeTitle.textContent = isDemo ? '演示模拟数据' : '你的真实 X 关注档案';
+      el.modeSubtitle.textContent = isDemo ? '拨动右上角开关可切换本地文件导入' : '纯本地离线对比 · 点击右侧直达对方主页';
 
       el.statFollowing.textContent = state.following.length;
       el.statFollowers.textContent = state.followers.length;
@@ -358,12 +376,10 @@
 
       el.loginView.classList.add('hidden');
       el.dashboardView.classList.remove('hidden');
-      el.errorBanner.classList.add('hidden');
 
       setActiveTab(state.activeTab);
     }
 
-    // ==================== Tab 切换与列表渲染 ====================
     function setActiveTab(tabName) {
       state.activeTab = tabName;
       el.tabBtns.forEach(btn => {
@@ -381,14 +397,11 @@
 
     function toggleUserMark(userId) {
       const current = state.marks[userId];
-      if (!current) {
-        state.marks[userId] = 'reviewed';
-      } else if (current === 'reviewed') {
-        state.marks[userId] = 'keep';
-      } else {
-        delete state.marks[userId];
-      }
-      localStorage.setItem('x_audit_marks_v2', JSON.stringify(state.marks));
+      if (!current) state.marks[userId] = 'reviewed';
+      else if (current === 'reviewed') state.marks[userId] = 'keep';
+      else delete state.marks[userId];
+
+      localStorage.setItem('x_audit_local_marks', JSON.stringify(state.marks));
       renderUserList();
     }
 
@@ -401,8 +414,9 @@
       const q = state.searchQuery.trim().toLowerCase();
       const filtered = q
         ? sourceList.filter(u =>
-            u.name.toLowerCase().includes(q) ||
-            u.username.toLowerCase().includes(q)
+            u.label.toLowerCase().includes(q) ||
+            u.handle.toLowerCase().includes(q) ||
+            u.id.includes(q)
           )
         : sourceList;
 
@@ -416,7 +430,10 @@
 
       const isNotBackTab = state.activeTab === 'not_following_back';
 
-      filtered.forEach(user => {
+      // 为防止关注数过大时一次渲染卡顿，先展示前 200 条（搜索可搜全量）
+      const displayList = filtered.slice(0, 200);
+
+      displayList.forEach(user => {
         const mark = state.marks[user.id];
         const card = document.createElement('div');
         card.className = 'p-3.5 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-between gap-2.5 transition';
@@ -433,7 +450,7 @@
         }
 
         const actionBtnHtml = isNotBackTab
-          ? `<a href="https://x.com/${encodeURIComponent(user.username)}"
+          ? `<a href="${user.userLink}"
                target="_blank"
                rel="noopener noreferrer"
                onclick="markAsVisited('${user.id}')"
@@ -443,7 +460,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
               </svg>
             </a>`
-          : `<a href="https://x.com/${encodeURIComponent(user.username)}"
+          : `<a href="${user.userLink}"
                target="_blank"
                rel="noopener noreferrer"
                class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition">
@@ -451,15 +468,16 @@
             </a>`;
 
         card.innerHTML = `
-          <div class="flex items-start gap-2.5 min-w-0 flex-1">
-            <img src="${user.profile_image_url}" alt="${user.name}" class="w-10 h-10 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800 shrink-0 mt-0.5" />
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="w-9 h-9 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-600 dark:text-zinc-300 shrink-0">
+              ${escapeHtml(user.label.slice(0, 2).toUpperCase())}
+            </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-sm truncate">${escapeHtml(user.name)}</span>
+                <span class="font-bold text-sm truncate">${escapeHtml(user.label)}</span>
                 ${markBadgeHtml}
               </div>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate mb-1">@${escapeHtml(user.username)}</p>
-              ${user.bio ? `<p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">${escapeHtml(user.bio)}</p>` : ''}
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">${escapeHtml(user.note || user.handle)}</p>
             </div>
           </div>
           <div class="shrink-0">
@@ -469,12 +487,19 @@
 
         el.userListContainer.appendChild(card);
       });
+
+      if (filtered.length > 200) {
+        const moreTip = document.createElement('p');
+        moreTip.className = 'text-center text-xs text-zinc-400 py-3';
+        moreTip.textContent = `当前已显示前 200 条（共 ${filtered.length} 条），可使用上方搜索框快速定位`;
+        el.userListContainer.appendChild(moreTip);
+      }
     }
 
     function markAsVisited(userId) {
       if (!state.marks[userId]) {
         state.marks[userId] = 'reviewed';
-        localStorage.setItem('x_audit_marks_v2', JSON.stringify(state.marks));
+        localStorage.setItem('x_audit_local_marks', JSON.stringify(state.marks));
         setTimeout(() => renderUserList(), 300);
       }
     }
@@ -487,18 +512,16 @@
     }
 
     // ==================== 事件绑定 ====================
-    el.loginBtn.addEventListener('click', startXOAuth);
-
     el.demoToggle.addEventListener('change', (e) => {
       if (e.target.checked) {
-        loadDashboardData(DEMO_DATA.me, DEMO_DATA.following, DEMO_DATA.followers, true);
+        loadDashboardData(DEMO_DATA.following, DEMO_DATA.followers, true);
       } else {
         el.dashboardView.classList.add('hidden');
         el.loginView.classList.remove('hidden');
       }
     });
 
-    el.logoutBtn.addEventListener('click', () => {
+    el.resetBtn.addEventListener('click', () => {
       el.demoToggle.checked = false;
       el.dashboardView.classList.add('hidden');
       el.loginView.classList.remove('hidden');
@@ -522,8 +545,6 @@
       el.clearSearchBtn.classList.add('hidden');
       renderUserList();
     });
-
-    window.addEventListener('DOMContentLoaded', handleOAuthCallback);
   </script>
 </body>
 </html>
