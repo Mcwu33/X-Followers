@@ -1,1 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>X Follow Audit — 关注关系分析器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          colors: {
+            xblue: '#1D9BF0',
+            xbluehover: '#1A8CD8',
+            xdark: '#000000',
+            xcard: '#16181C',
+            xborder: '#2F3336'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 隐藏横向滚动条但保留滑动功能 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-white text-zinc-900 dark:bg-black dark:text-zinc-100 min-h-screen antialiased selection:bg-xblue selection:text-white">
 
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-black/85 border-b border-zinc-200 dark:border-xborder">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+        </svg>
+        <span class="font-bold text-base tracking-tight">Follow Audit</span>
+      </div>
+
+      <!-- Demo Preview 演示模式开关 -->
+      <label class="inline-flex items-center cursor-pointer select-none gap-2 bg-zinc-100 dark:bg-xcard px-3 py-1.5 rounded-full border border-zinc-200 dark:border-xborder">
+        <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Demo 演示</span>
+        <input type="checkbox" id="demoToggle" class="sr-only peer" />
+        <div class="relative w-8 h-4 bg-zinc-300 dark:bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-xblue"></div>
+      </label>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pb-20">
+
+    <!-- ==================== 1. 登录与授权视图 (Login View) ==================== -->
+    <section id="loginView" class="py-12 flex flex-col items-center text-center">
+      <div class="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-center mb-6 shadow-sm">
+        <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+        </svg>
+      </div>
+
+      <h1 class="text-2xl font-extrabold tracking-tight mb-3">理清你的 X 关注关系</h1>
+      <p class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-sm mb-8">
+        快速找出「你关注了对方，但对方未回关」的单向列表。仅申请只读权限，不自动执行批量操作，点击直达主页安全手动管理。
+      </p>
+
+      <!-- Sign in with X 按钮 -->
+      <button id="loginBtn" class="w-full max-w-xs py-3.5 px-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black font-bold text-sm flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.99] transition shadow-md">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+        </svg>
+        <span>Sign in with X</span>
+      </button>
+
+      <!-- 权限与安全说明 -->
+      <div class="mt-8 p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder text-left w-full max-w-sm">
+        <p class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">🔒 最小权限与安全保障</p>
+        <ul class="text-xs text-zinc-500 dark:text-zinc-400 space-y-1 list-disc list-inside">
+          <li>基于 OAuth 2.0 PKCE 授权协议</li>
+          <li>仅申请 <code class="text-xblue">users.read</code>、<code class="text-xblue">follows.read</code>、<code class="text-xblue">tweet.read</code></li>
+          <li>无写权限，不会触发平台批量取关风控</li>
+        </ul>
+      </div>
+
+      <!-- 错误提示框 -->
+      <div id="errorBanner" class="hidden mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs max-w-sm w-full text-left"></div>
+    </section>
+
+    <!-- ==================== 2. 主控台视图 (Dashboard View) ==================== -->
+    <section id="dashboardView" class="hidden pt-4">
+      <!-- 顶部用户信息卡片 -->
+      <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="currentUserAvatar" src="" alt="Avatar" class="w-12 h-12 rounded-full object-cover border border-zinc-200 dark:border-xborder bg-zinc-200 dark:bg-zinc-800 shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h2 id="currentUserName" class="font-bold text-base truncate">User Name</h2>
+              <span id="demoBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-xblue/15 text-xblue">DEMO</span>
+            </div>
+            <p id="currentUserHandle" class="text-xs text-zinc-500 dark:text-zinc-400 truncate">@username</p>
+          </div>
+        </div>
+        <button id="logoutBtn" class="text-xs font-medium px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition shrink-0">
+          退出
+        </button>
+      </div>
+
+      <!-- 统计数据概览 -->
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder text-center">
+          <div id="statFollowing" class="text-lg font-extrabold">0</div>
+          <div class="text-[11px] text-zinc-500 dark:text-zinc-400">我关注了谁</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder text-center">
+          <div id="statFollowers" class="text-lg font-extrabold">0</div>
+          <div class="text-[11px] text-zinc-500 dark:text-zinc-400">谁关注了我</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center">
+          <div id="statNotBack" class="text-lg font-extrabold text-amber-600 dark:text-amber-400">0</div>
+          <div class="text-[11px] text-amber-700 dark:text-amber-300 font-medium">未回关名单</div>
+        </div>
+      </div>
+
+      <!-- 三个核心 Selection Tab 选项卡 -->
+      <div class="sticky top-14 z-20 bg-white dark:bg-black pt-1 pb-3">
+        <div class="grid grid-cols-3 p-1 rounded-xl bg-zinc-100 dark:bg-xcard border border-zinc-200 dark:border-xborder text-xs font-semibold mb-3">
+          <button data-tab="following" class="tab-btn py-2 px-2 rounded-lg transition text-center">
+            我关注了谁
+          </button>
+          <button data-tab="followers" class="tab-btn py-2 px-2 rounded-lg transition text-center">
+            谁关注了我
+          </button>
+          <button data-tab="not_following_back" class="tab-btn py-2 px-2 rounded-lg transition text-center">
+            未回关 <span id="tabBadgeNotBack" class="ml-0.5 text-[10px] opacity-80"></span>
+          </button>
+        </div>
+
+        <!-- 实时搜索框 -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="搜索昵称或 @username..."
+            class="w-full pl-9 pr-8 py-2.5 text-sm rounded-full bg-zinc-100 dark:bg-xcard border border-transparent focus:border-xblue focus:bg-white dark:focus:bg-black outline-none transition"
+          />
+          <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-xs">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- 列表渲染容器 -->
+      <div id="userListContainer" class="space-y-2.5 mt-1"></div>
+
+      <!-- 空状态提示 -->
+      <div id="emptyState" class="hidden py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+        没有找到匹配的用户记录
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== 配置区（部署真实环境时修改这里） ====================
+    const CONFIG = {
+      // 填入你在 X Developer Portal 获取的 OAuth 2.0 Client ID
+      CLIENT_ID: 'YOUR_X_OAUTH2_CLIENT_ID',
+      // 填入你的 GitHub Pages 完整地址（必须与 X 后台 Callback URL 完全一致）
+      REDIRECT_URI: window.location.origin + window.location.pathname,
+      // 填入你部署好的 Cloudflare Worker 或 Vercel 中转接口地址
+      WORKER_API_URL: 'https://your-worker-name.your-subdomain.workers.dev',
+      SCOPES: 'tweet.read users.read follows.read'
+    };
+
+    // ==================== 模拟演示数据 (Demo Data) ====================
+    const DEMO_DATA = {
+      me: {
+        id: 'u_me_001',
+        name: 'MCW33',
+        username: 'mcwu33_dev',
+        profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=MCW33&backgroundColor=1d9bf0'
+      },
+      following: [
+        { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
+        { id: '102', name: 'Sarah Lin', username: 'sarahlin_design', bio: 'Product Designer. Minimalism, typography & coffee.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Sarah' },
+        { id: '103', name: 'Tech Insider Daily', username: 'techinsider_hq', bio: 'Breaking news across startups, chips & frontier models.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Tech' },
+        { id: '104', name: 'Kenji Sato', username: 'kenji_builds', bio: 'Full-stack maker shipping micro SaaS from Tokyo.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Kenji' },
+        { id: '105', name: 'Elena Rostova', username: 'elena_writes', bio: 'Essays on philosophy, music playlists & slow living.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elena' },
+        { id: '106', name: 'Crypto Whale Alerts', username: 'whale_tracker_x', bio: 'Automated on-chain notifications 24/7.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Whale' }
+      ],
+      followers: [
+        { id: '101', name: 'Alex Chen', username: 'alexchen_ai', bio: 'Building indie tools & sharing daily notes on AI workflows.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Alex' },
+        { id: '104', name: 'Kenji Sato', username: 'kenji_builds', bio: 'Full-stack maker shipping micro SaaS from Tokyo.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Kenji' },
+        { id: '105', name: 'Elena Rostova', username: 'elena_writes', bio: 'Essays on philosophy, music playlists & slow living.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Elena' },
+        { id: '201', name: 'Marcus Tan', username: 'marcus_coffee', bio: 'Specialty coffee roaster & weekend runner.', profile_image_url: 'https://api.dicebear.com/9.x/notionists/svg?seed=Marcus' }
+      ]
+    };
+
+    // ==================== 应用状态 ====================
+    let state = {
+      isDemo: false,
+      activeTab: 'not_following_back', // 默认直接展示最有用的第三个 Tab，也可改为 'following'
+      searchQuery: '',
+      me: null,
+      following: [],
+      followers: [],
+      notFollowingBack: [],
+      // 本地状态标记：{ [userId]: 'reviewed' | 'keep' }
+      marks: JSON.parse(localStorage.getItem('x_audit_marks') || '{}')
+    };
+
+    // ==================== DOM 元素引用 ====================
+    const el = {
+      demoToggle: document.getElementById('demoToggle'),
+      loginView: document.getElementById('loginView'),
+      dashboardView: document.getElementById('dashboardView'),
+      loginBtn: document.getElementById('loginBtn'),
+      logoutBtn: document.getElementById('logoutBtn'),
+      errorBanner: document.getElementById('errorBanner'),
+      currentUserAvatar: document.getElementById('currentUserAvatar'),
+      currentUserName: document.getElementById('currentUserName'),
+      currentUserHandle: document.getElementById('currentUserHandle'),
+      demoBadge: document.getElementById('demoBadge'),
+      statFollowing: document.getElementById('statFollowing'),
+      statFollowers: document.getElementById('statFollowers'),
+      statNotBack: document.getElementById('statNotBack'),
+      tabBadgeNotBack: document.getElementById('tabBadgeNotBack'),
+      tabBtns: document.querySelectorAll('.tab-btn'),
+      searchInput: document.getElementById('searchInput'),
+      clearSearchBtn: document.getElementById('clearSearchBtn'),
+      userListContainer: document.getElementById('userListContainer'),
+      emptyState: document.getElementById('emptyState')
+    };
+
+    // ==================== PKCE 加密辅助函数 ====================
+    function generateRandomString(length = 64) {
+      const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+      const values = new Uint8Array(length);
+      crypto.getRandomValues(values);
+      return Array.from(values, x => charset[x % charset.length]).join('');
+    }
+
+    async function generateCodeChallenge(verifier) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(verifier);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    }
+
+    // ==================== OAuth 2.0 PKCE 授权启动 ====================
+    async function startXOAuth() {
+      if (CONFIG.CLIENT_ID === 'YOUR_X_OAUTH2_CLIENT_ID') {
+        showError('尚未配置 CLIENT_ID。你可以直接打开右上角的「Demo 演示」开关完整体验所有功能，或按说明填入 X API Key。');
+        return;
+      }
+
+      const stateParam = generateRandomString(24);
+      const codeVerifier = generateRandomString(64);
+      const codeChallenge = await generateCodeChallenge(codeVerifier);
+
+      sessionStorage.setItem('x_oauth_state', stateParam);
+      sessionStorage.setItem('x_code_verifier', codeVerifier);
+
+      const authUrl = new URL('https://twitter.com/i/oauth2/authorize');
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('client_id', CONFIG.CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', CONFIG.REDIRECT_URI);
+      authUrl.searchParams.set('scope', CONFIG.SCOPES);
+      authUrl.searchParams.set('state', stateParam);
+      authUrl.searchParams.set('code_challenge', codeChallenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+
+      window.location.href = authUrl.toString();
+    }
+
+    // ==================== 处理 X 回调与拉取数据 ====================
+    async function handleOAuthCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      const returnedState = params.get('state');
+      const error = params.get('error');
+
+      if (error) {
+        showError(`X 授权已取消或失败: ${error}`);
+        cleanUrlParams();
+        return;
+      }
+
+      if (!code) return;
+
+      const savedState = sessionStorage.getItem('x_oauth_state');
+      const codeVerifier = sessionStorage.getItem('x_code_verifier');
+
+      if (returnedState !== savedState || !codeVerifier) {
+        showError('安全校验失败 (State 不匹配)，请重新点击登录。');
+        cleanUrlParams();
+        return;
+      }
+
+      try {
+        el.loginBtn.disabled = true;
+        el.loginBtn.innerHTML = '<span>正在同步 X 关注数据...</span>';
+
+        const response = await fetch(`${CONFIG.WORKER_API_URL}/api/x-audit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            code_verifier: codeVerifier,
+            redirect_uri: CONFIG.REDIRECT_URI
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || '无法读取关注列表（请检查 X API 套餐是否包含 follows.read 权限）');
+        }
+
+        cleanUrlParams();
+        loadDashboardData(data.me, data.following, data.followers, false);
+      } catch (err) {
+        showError(err.message);
+        cleanUrlParams();
+      } finally {
+        el.loginBtn.disabled = false;
+        el.loginBtn.innerHTML = '<span>Sign in with X</span>';
+      }
+    }
+
+    function cleanUrlParams() {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    function showError(msg) {
+      el.errorBanner.textContent = msg;
+      el.errorBanner.classList.remove('hidden');
+    }
+
+    // ==================== 核心数据计算与加载 ====================
+    function loadDashboardData(me, following, followers, isDemo) {
+      state.isDemo = isDemo;
+      state.me = me;
+      state.following = following || [];
+      state.followers = followers || [];
+
+      // 计算“我关注了谁，但对方没有关注我”
+      const followerIds = new Set(state.followers.map(u => u.id));
+      state.notFollowingBack = state.following.filter(u => !followerIds.has(u.id));
+
+      // 更新顶部用户信息
+      el.currentUserAvatar.src = me.profile_image_url || '';
+      el.currentUserName.textContent = me.name;
+      el.currentUserHandle.textContent = `@${me.username}`;
+      el.demoBadge.classList.toggle('hidden', !isDemo);
+
+      // 更新统计数字
+      el.statFollowing.textContent = state.following.length;
+      el.statFollowers.textContent = state.followers.length;
+      el.statNotBack.textContent = state.notFollowingBack.length;
+      el.tabBadgeNotBack.textContent = `(${state.notFollowingBack.length})`;
+
+      // 切换视图
+      el.loginView.classList.add('hidden');
+      el.dashboardView.classList.remove('hidden');
+      el.errorBanner.classList.add('hidden');
+
+      setActiveTab(state.activeTab);
+    }
+
+    // ==================== Tab 切换与列表渲染 ====================
+    function setActiveTab(tabName) {
+      state.activeTab = tabName;
+      el.tabBtns.forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        if (isActive) {
+          btn.classList.add('bg-white', 'dark:bg-black', 'text-zinc-900', 'dark:text-white', 'shadow-sm');
+          btn.classList.remove('text-zinc-500', 'dark:text-zinc-400');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-black', 'text-zinc-900', 'dark:text-white', 'shadow-sm');
+          btn.classList.add('text-zinc-500', 'dark:text-zinc-400');
+        }
+      });
+      renderUserList();
+    }
+
+    function toggleUserMark(userId) {
+      const current = state.marks[userId];
+      if (!current) {
+        state.marks[userId] = 'reviewed'; // 已查看/已处理
+      } else if (current === 'reviewed') {
+        state.marks[userId] = 'keep'; // 刻意保留
+      } else {
+        delete state.marks[userId];
+      }
+      localStorage.setItem('x_audit_marks', JSON.stringify(state.marks));
+      renderUserList();
+    }
+
+    function renderUserList() {
+      let sourceList = [];
+      if (state.activeTab === 'following') sourceList = state.following;
+      else if (state.activeTab === 'followers') sourceList = state.followers;
+      else sourceList = state.notFollowingBack;
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = q
+        ? sourceList.filter(u =>
+            u.name.toLowerCase().includes(q) ||
+            u.username.toLowerCase().includes(q)
+          )
+        : sourceList;
+
+      el.userListContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        el.emptyState.classList.remove('hidden');
+        return;
+      }
+      el.emptyState.classList.add('hidden');
+
+      const isNotBackTab = state.activeTab === 'not_following_back';
+
+      filtered.forEach(user => {
+        const mark = state.marks[user.id];
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-2xl bg-zinc-50 dark:bg-xcard border border-zinc-200 dark:border-xborder flex items-start justify-between gap-3 transition';
+
+        // 状态标签 HTML（仅在未回关 Tab 展示）
+        let markBadgeHtml = '';
+        if (isNotBackTab) {
+          if (mark === 'reviewed') {
+            markBadgeHtml = `<button onclick="toggleUserMark('${user.id}')" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">✓ 已查看</button>`;
+          } else if (mark === 'keep') {
+            markBadgeHtml = `<button onclick="toggleUserMark('${user.id}')" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">★ 保留关注</button>`;
+          } else {
+            markBadgeHtml = `<button onclick="toggleUserMark('${user.id}')" class="text-[10px] font-medium px-2 py-0.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">+ 标记</button>`;
+          }
+        }
+
+        // 右侧操作按钮：第三个选项专属 "Go to User Profile"
+        const actionBtnHtml = isNotBackTab
+          ? `<a href="https://x.com/${encodeURIComponent(user.username)}"
+               target="_blank"
+               rel="noopener noreferrer"
+               onclick="markAsVisited('${user.id}')"
+               class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full bg-xblue hover:bg-xbluehover text-white text-xs font-bold shadow-sm active:scale-95 transition">
+              <span>Go to User Profile</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+              </svg>
+            </a>`
+          : `<a href="https://x.com/${encodeURIComponent(user.username)}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="shrink-0 px-3 py-1.5 rounded-full border border-zinc-300 dark:border-xborder text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800 transition">
+              查看主页
+            </a>`;
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3 min-w-0">
+            <img src="${user.profile_image_url}" alt="${user.name}" class="w-10 h-10 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800 shrink-0 mt-0.5" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-sm truncate">${escapeHtml(user.name)}</span>
+                ${markBadgeHtml}
+              </div>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate mb-1">@${escapeHtml(user.username)}</p>
+              ${user.bio ? `<p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">${escapeHtml(user.bio)}</p>` : ''}
+            </div>
+          </div>
+          <div class="self-center">
+            ${actionBtnHtml}
+          </div>
+        `;
+
+        el.userListContainer.appendChild(card);
+      });
+    }
+
+    // 点击跳转主页时自动标记为“已查看”（如果尚未标记）
+    function markAsVisited(userId) {
+      if (!state.marks[userId]) {
+        state.marks[userId] = 'reviewed';
+        localStorage.setItem('x_audit_marks', JSON.stringify(state.marks));
+        // 延迟微刷新 UI，不阻断浏览器跳出链接
+        setTimeout(() => renderUserList(), 300);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // ==================== 事件绑定 ====================
+    el.loginBtn.addEventListener('click', startXOAuth);
+
+    el.demoToggle.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        loadDashboardData(DEMO_DATA.me, DEMO_DATA.following, DEMO_DATA.followers, true);
+      } else {
+        el.dashboardView.classList.add('hidden');
+        el.loginView.classList.remove('hidden');
+      }
+    });
+
+    el.logoutBtn.addEventListener('click', () => {
+      el.demoToggle.checked = false;
+      el.dashboardView.classList.add('hidden');
+      el.loginView.classList.remove('hidden');
+      state.searchQuery = '';
+      el.searchInput.value = '';
+    });
+
+    el.tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+    });
+
+    el.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      el.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      renderUserList();
+    });
+
+    el.clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      el.searchInput.value = '';
+      el.clearSearchBtn.classList.add('hidden');
+      renderUserList();
+    });
+
+    // 页面加载时检查是否为 OAuth 回调
+    window.addEventListener('DOMContentLoaded', handleOAuthCallback);
+  </script>
+</body>
+</html>
